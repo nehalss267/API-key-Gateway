@@ -60,7 +60,7 @@ Changing the HMAC pepper invalidates existing digests unless the service support
 A raw key can still be stolen from a developer's environment, CI logs, shell history, source control, endpoint telemetry, or a compromised machine. One-time display, redaction, TLS, and customer secret-handling guidance reduce but do not eliminate this risk.
 
 ### Revocation propagation
-If authentication is cached, a revoked key may remain usable until cache invalidation/expiry. The simplest implementation avoids a long-lived cache and queries current state. If performance work introduces caching, the maximum revocation delay must be explicit and tested.
+Authentication uses a Redis-backed key-metadata cache with a 30 second TTL backstop. Key revoke/rotate, plan change, plan assignment, and organization status changes explicitly invalidate affected cached entries. Cross-instance revocation is therefore normally immediate, but if an invalidation call fails the worst-case stale window is the 30 second TTL. Revocation and rotation tests pass, including zero-overlap rotation.
 
 ### Operator bearer token
 A single configured operator token is suitable only as an assignment-level mechanism. It lacks individual identities, fine-grained roles, self-service recovery, and robust audit attribution. Production should use OIDC/SSO, role-based authorization, and managed secret rotation.
@@ -68,13 +68,13 @@ A single configured operator token is suitable only as an assignment-level mecha
 ## 6. Performance limitations
 
 ### Benchmark environment
-A 200-rps result is meaningful only for the tested hardware, container limits, network topology, database pool sizes, data volume, and load pattern. It is not a universal production capacity guarantee.
+A 200-rps result is meaningful only for the tested hardware, container limits, network topology, database pool sizes, data volume, and load pattern. It is not a universal production capacity guarantee. In the recorded Windows/Docker Desktop environment (`hack.md`), the target was not achieved and limiter p95 was far above the 10 ms budget; the recorded status is NOT MET pending production-like profiling.
 
 ### Tail latency
 p95 below 10 ms does not mean every request is below 10 ms. p99 and error rate should also be reported. Queueing, garbage collection, connection-pool waits, and noisy neighbors can cause spikes.
 
 ### Contention
-A single monthly usage row per organization can become a write hotspot for a very high-volume tenant. The row lock guarantees correct quota enforcement but serializes quota updates for that organization. Sharding counters or using reservation batches can improve throughput but complicates exact quota accounting.
+A single monthly usage row per organization can become a write hotspot for a very high-volume tenant. The conditional DML reservation removes the explicit SELECT FOR UPDATE round trip but still holds a row lock until commit, so quota updates for one organization remain serialized. Sharding counters or using reservation batches can improve throughput but complicates exact quota accounting.
 
 ### Connection pools
 Increasing API instance count can exhaust PostgreSQL or Redis connections. Pool sizing must account for the total number of instances, not only per-process settings.

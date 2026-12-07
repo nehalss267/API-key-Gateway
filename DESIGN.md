@@ -29,7 +29,7 @@ This design turns an intentionally incomplete brief into a consistent first impl
 | API-key format | Public prefix/key ID plus high-entropy secret | Supports lookup without storing the secret |
 | Key storage | HMAC-SHA-256 digest using server-side pepper | A database-only dump cannot verify/use raw keys without the external pepper |
 | Rotation | New key issued immediately; old key valid for 24 hours by default | Gives customers time to deploy without downtime |
-| Revocation | Immediate; all instances reject after cache invalidation, with a short bounded TTL backstop | Security takes precedence; bounded propagation is explicit and tested |
+| Revocation | Immediate; all instances reject after explicit cache invalidation, with a 30 second TTL backstop | Security takes precedence; bounded propagation is explicit and tested |
 | Plan changes | Immediate for requests after the change | Simple and predictable; usage already consumed remains counted |
 | Plan downgrade | If current-month usage exceeds new allowance, reject new quote calls until next period or plan increase | No retroactive deletion of usage |
 | Operator auth | Configured bearer secret for this assignment | Minimal implementation; production should use SSO/OIDC and roles |
@@ -207,7 +207,7 @@ Redis state is ephemeral. If Redis restarts, short-window state may reset unless
 - Set revoked status/time in PostgreSQL.
 - Authentication checks current revocation state, or uses a cache with explicit invalidation and a very short bounded TTL.
 - The safest initial implementation queries PostgreSQL on each request; benchmark it before introducing caching.
-- If caching is introduced, revocation propagation must be tested across instances.
+- Caching is implemented as a Redis-backed key-metadata cache with explicit invalidation and a 30 second TTL backstop; revocation and rotation propagation are covered by tests.
 
 ## 9. Usage reporting
 
