@@ -4,6 +4,7 @@ Revision ID: 0001_initial
 Revises:
 Create Date: 2026-12-04
 """
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -113,9 +114,7 @@ def upgrade() -> None:
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(["organization_id"], ["organizations.id"]),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint(
-            "organization_id", "idempotency_key", name="uq_idempotency_org_key"
-        ),
+        sa.UniqueConstraint("organization_id", "idempotency_key", name="uq_idempotency_org_key"),
     )
 
     op.create_table(
