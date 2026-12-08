@@ -10,3 +10,4 @@ venv/
 build/
 dist/
 .env.local
+scripts/keys.json
