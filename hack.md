@@ -3,7 +3,7 @@
 **Purpose:** satisfy the performance guarantee in `PRD.md` (NFR-04) and `DESIGN.md` §13:
 *limiter overhead below 10 ms p95 at 200 rps, with one real bottleneck identified, fixed, and re-measured.*
 
-This document is the evidence trail for that claim. The numeric results below are from the recorded runs in this repository: `baseline.txt`, `fixed-pass1.txt`, `fixed-final.txt`, and `fixed-final-internal.txt`.
+This document is the evidence trail for that claim. The numeric results below are from the recorded runs in this repository: `loadtest-baseline.txt`, `loadtest-fixed-pass1.txt`, `loadtest-fixed-final.txt`, and `loadtest-fixed-final-internal.txt`.
 
 ---
 
@@ -69,7 +69,7 @@ Baseline: no key-metadata cache; every quote request performed a PostgreSQL look
 key/organization/plan, then Redis token bucket, then the durable monthly transaction
 (`INSERT ... ON CONFLICT`, `SELECT ... FOR UPDATE`, `UPDATE`, usage event insert, commit).
 
-Raw artifact: `baseline.txt`.
+Raw artifact: `loadtest-baseline.txt`.
 
 | Metric | Value |
 |---|---:|
@@ -116,7 +116,7 @@ unique usage event per request.
 
 ## 6. Re-measurement (same harness, same environment)
 
-First fixed run (auth cache only; quota still multi-statement), raw artifact: `fixed-pass1.txt`.
+First fixed run (auth cache only; quota still multi-statement), raw artifact: `loadtest-fixed-pass1.txt`.
 
 | Metric | Baseline | First fixed | Budget | Status |
 |---|---:|---:|---:|---|
@@ -127,7 +127,7 @@ First fixed run (auth cache only; quota still multi-statement), raw artifact: `f
 | limiter **p95** ms | 2889.072 | 3467.542 | < 10 ms | ✗ |
 | limiter p99 ms | 4329.535 | 5289.607 | — | — |
 
-Second fixed run with a fresh high-limit organization/keys, raw artifact: `fixed-final.txt`.
+Second fixed run with a fresh high-limit organization/keys, raw artifact: `loadtest-fixed-final.txt`.
 
 | Metric | Baseline | Final fixed | Budget | Status |
 |---|---:|---:|---:|---|
@@ -138,7 +138,7 @@ Second fixed run with a fresh high-limit organization/keys, raw artifact: `fixed
 | limiter **p95** ms | 2889.072 | 4339.930 | < 10 ms | ✗ |
 | limiter p99 ms | 4329.535 | 8002.984 | — | — |
 
-Client-internal run through the Compose network, raw artifact: `fixed-final-internal.txt`.
+Client-internal run through the Compose network, raw artifact: `loadtest-fixed-final-internal.txt`.
 
 | Metric | Value |
 |---|---:|
@@ -233,4 +233,4 @@ Save raw output per run (timestamp, git SHA, config, environment) alongside the 
 - Implemented a Redis key-metadata cache with explicit invalidation and collapsed the durable monthly reservation to one conditional DML statement.
 - Re-measured with the same harness: p95 remained above budget and throughput did not reach 200 rps. Honest status is **NOT MET — evidence recorded; further profiling on production-like hardware required**.
 - All correctness tests pass after the optimization (`34 passed`), including dedicated cache-hit secret verification and shared-cache invalidation coverage for revoke, rotate, organization disable, and plan-limit changes.
-- Raw artifacts retained: `baseline.txt`, `fixed-pass1.txt`, `fixed-final.txt`, `fixed-final-internal.txt`.
+- Raw artifacts retained: `loadtest-baseline.txt`, `loadtest-fixed-pass1.txt`, `loadtest-fixed-final.txt`, `loadtest-fixed-final-internal.txt`.

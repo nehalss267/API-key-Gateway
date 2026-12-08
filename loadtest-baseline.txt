@@ -1,0 +1,16 @@
+Load test summary
+  target rps     : 200
+  achieved rps   : 61.4
+  requests       : 3684
+  success        : 3684
+  errors         : 0 (0.00%)
+  status counts  : {200: 3684}
+  latency p50 ms : 416.62
+  latency p95 ms : 2965.40
+  latency p99 ms : 4508.64
+  latency mean ms: 815.37
+  limiter p50 ms : 376.891
+  limiter p95 ms : 2889.072
+  limiter p99 ms : 4329.535
+  limiter mean ms: 787.222
+  note           : server logs emit limiter_ms per request for the limiter-path metric
