@@ -87,7 +87,7 @@ Increasing API instance count can exhaust PostgreSQL or Redis connections. Pool 
 - Historical usage retention and deletion policies are not defined by the brief.
 - No billing integration or invoice reconciliation is included.
 - No customer portal UI is included; usage is exposed through an API.
-- The basic implementation may not include alerting, dashboards, distributed tracing, or automated incident response.
+- The basic implementation may not include alerting, dashboards, external metric shipping, distributed tracing, or automated incident response. (A basic in-process Prometheus `/metrics` endpoint is present for local scraping.)
 - Administrative audit logs are only as trustworthy as database access controls and retention.
 - UTC calendar months may not match a customer's commercial billing timezone.
 - Rate-limit and usage policies may need versioning if the product later supports custom enterprise contracts.

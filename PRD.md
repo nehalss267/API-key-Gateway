@@ -25,7 +25,7 @@ The service runs as multiple stateless FastAPI instances behind a load balancer.
 - A general-purpose API gateway for arbitrary upstream APIs.
 - Per-user quotas within an organization.
 - Guaranteed zero downtime during infrastructure failure.
-- Distributed tracing or a full observability platform, unless added as a later improvement.
+- Distributed tracing, a full observability stack, or external metrics shipping beyond a local `/metrics` endpoint (which was added as a small, later improvement).
 
 ## 4. Users and roles
 
