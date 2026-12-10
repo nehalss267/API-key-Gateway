@@ -9,7 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api import routes_admin, routes_health, routes_quote, routes_usage
+from app.api import routes_admin, routes_health, routes_metrics, routes_quote, routes_usage
+from app.core import metrics
 from app.core.errors import ApiError
 from app.core.logging import configure_logging
 from app.core.redis_client import close_redis
@@ -28,9 +29,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="API Key Gateway", version="0.1.0", lifespan=lifespan)
 
 app.include_router(routes_health.router)
+app.include_router(routes_metrics.router)
 app.include_router(routes_quote.router)
 app.include_router(routes_usage.router)
 app.include_router(routes_admin.router)
+
+
+def _route_template(request: Request) -> str:
+    route = request.scope.get("route")
+    path = getattr(route, "path", None)
+    return path if isinstance(path, str) else request.url.path
 
 
 @app.middleware("http")
@@ -41,9 +49,13 @@ async def request_id_middleware(
     token = request_id_ctx.set(request_id)
     try:
         response = await call_next(request)
+    except Exception:
+        metrics.record_request(request.method, _route_template(request), 500)
+        raise
     finally:
         request_id_ctx.reset(token)
     response.headers["X-Request-Id"] = request_id
+    metrics.record_request(request.method, _route_template(request), response.status_code)
     return response
 
 

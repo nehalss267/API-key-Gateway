@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.deps import RedisDep, SessionDep
 from app.api.headers import monthly_quota_headers, rate_limit_headers, seconds_until
 from app.config import get_settings
+from app.core import metrics
 from app.core.errors import ApiError
 from app.core.request_context import current_request_id
 from app.schemas.usage import QuoteData, QuoteResponse
@@ -39,6 +40,13 @@ def _limiter_unavailable(exc: Exception) -> ApiError:
     )
 
 
+def _record_decision(decision: str, started: float) -> float:
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    metrics.observe_limiter_ms(elapsed_ms)
+    metrics.record_decision(decision)
+    return elapsed_ms
+
+
 @router.get("/v1/quote", response_model=QuoteResponse)
 async def get_quote(
     request: Request, response: Response, session: SessionDep, redis: RedisDep
@@ -53,6 +61,7 @@ async def get_quote(
     try:
         ctx = await authenticate_fast(session, redis, credential)
     except (SQLAlchemyError, RedisError) as exc:
+        _record_decision("limiter_unavailable", started)
         raise _limiter_unavailable(exc) from exc
 
     idem_key = request.headers.get("idempotency-key")
@@ -100,6 +109,7 @@ async def get_quote(
     except RedisError as exc:
         if record is not None:
             await idempotency.abort_record(session, record)
+        _record_decision("limiter_unavailable", started)
         raise _limiter_unavailable(exc) from exc
 
     rate_headers = rate_limit_headers(rate.limit, rate.remaining, rate.reset_at_epoch)
@@ -117,6 +127,7 @@ async def get_quote(
                 **monthly_quota_headers(ctx.monthly_allowance, 0, month_end),
                 "Retry-After": str(retry),
             }
+            _record_decision("monthly_quota_exceeded", started)
             raise ApiError(
                 429,
                 "MONTHLY_QUOTA_EXCEEDED",
@@ -129,6 +140,7 @@ async def get_quote(
                 },
             )
         headers = {**rate_headers, **monthly_headers, "Retry-After": str(rate.retry_after_seconds)}
+        _record_decision("rate_limited", started)
         raise ApiError(
             429,
             "RATE_LIMIT_EXCEEDED",
@@ -160,11 +172,13 @@ async def get_quote(
     except SQLAlchemyError as exc:
         if record is not None:
             await idempotency.abort_record(session, record)
+        _record_decision("limiter_unavailable", started)
         raise _limiter_unavailable(exc) from exc
 
     if not reservation.allowed:
         if record is not None:
             await idempotency.abort_record(session, record)
+        _record_decision("monthly_quota_exceeded", started)
         retry = seconds_until(month_end, now)
         headers = {
             **rate_headers,
@@ -205,7 +219,7 @@ async def get_quote(
             request_id=request_id,
         )
 
-    limiter_ms = (time.perf_counter() - started) * 1000
+    limiter_ms = _record_decision("allowed", started)
     response.headers["Server-Timing"] = f"limiter;dur={limiter_ms:.3f}"
     logger.info(
         "limiter_decision request_id=%s org_id=%s allowed=true limiter_ms=%.3f",
