@@ -370,10 +370,12 @@ Supports `from`, `to`, `bucket`.
 
 ## 9. Health and readiness
 
-| Route | Auth | Behavior |
+| Route | Auth | Notes |
 |---|---|---|
 | `GET /healthz` | none | `200 {"status":"ok"}` if the process is alive. |
 | `GET /readyz` | none | `200` only when Redis and PostgreSQL are reachable; `503` otherwise. |
+| `GET /metrics` | none | Prometheus text exposition (`text/plain; version=0.0.4`). |
+| `GET /metrics` | none | Prometheus text exposition (`text/plain; version=0.0.4`). Exposes `gateway_http_requests_total`, `gateway_limiter_decisions_total`, and `gateway_limiter_duration_ms` (histogram buckets in milliseconds). Not included in the OpenAPI schema. |
 
 These are operational endpoints; they do not consume quota.
 
