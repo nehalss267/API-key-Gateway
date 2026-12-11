@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator, Iterator
 import pytest
 from sqlalchemy import text
 
+from app.core import metrics
 from app.core.redis_client import get_redis
 from app.db.session import SessionFactory, engine
 
@@ -43,6 +44,7 @@ async def clean_state() -> AsyncIterator[None]:
         await session.execute(text(f"TRUNCATE TABLE {', '.join(TABLES)} RESTART IDENTITY CASCADE"))
         await session.commit()
     await get_redis().flushdb()
+    metrics.reset()
     yield
 
 
