@@ -131,12 +131,12 @@ Second fixed run with a fresh high-limit organization/keys, raw artifact: `loadt
 
 | Metric | Baseline | Final fixed | Budget | Status |
 |---|---:|---:|---:|---|
-| achieved rps | 61.4 | 41.0 | 200 | ✗ |
+| achieved rps | 61.4 | 100.7 | 200 | ✗ |
 | errors | 0.00% | 0.00% | 0% | ✓ |
-| client latency p95 ms | 2965.40 | 4378.48 | — | — |
-| limiter p50 ms | 376.891 | 398.110 | — | — |
-| limiter **p95** ms | 2889.072 | 4339.930 | < 10 ms | ✗ |
-| limiter p99 ms | 4329.535 | 8002.984 | — | — |
+| client latency p95 ms | 2965.40 | 1582.34 | — | — |
+| limiter p50 ms | 376.891 | 37.742 | — | — |
+| limiter **p95** ms | 2889.072 | 1326.918 | < 10 ms | ✗ |
+| limiter p99 ms | 4329.535 | 2127.359 | — | — |
 
 Client-internal run through the Compose network, raw artifact: `loadtest-fixed-final-internal.txt`.
 
@@ -148,11 +148,14 @@ Client-internal run through the Compose network, raw artifact: `loadtest-fixed-f
 | limiter p50 / p95 / p99 ms | 424.123 / 4386.684 / 8478.577 |
 
 **Conclusion:** the optimization was implemented, but the performance budget was **not
-met in this environment**. The two fixed runs did not improve throughput or p95 over
-baseline; run-to-run variance and host/container network overhead dominate. The honest
-status is `NOT MET — evidence recorded; further profiling on production-like hardware
-required`. The cache did remove PostgreSQL point reads on warm hits, and the one-statement
-reservation removed SQL round trips, but neither was sufficient here.
+met in this environment**. The final fixed run improved on baseline — throughput rose from
+61.4 to 100.7 rps and limiter p95 fell from 2889.072 to 1326.918 ms — but p95 remains far
+above the < 10 ms budget and throughput is still under the 200 rps target. The first fixed
+run regressed, so run-to-run variance and host/container network overhead still dominate;
+the improvement is directionally real but not a passed budget. The honest status is
+`NOT MET — evidence recorded; further profiling on production-like hardware required`.
+The cache removed PostgreSQL point reads on warm hits, and the one-statement reservation
+removed SQL round trips, but neither was sufficient to reach the target here.
 
 > A cache-hit path still authenticates the presented secret (digest comparison), checks
 > status/expiry, enforces both limits, and accounts the request. Caching metadata is
@@ -231,6 +234,6 @@ Save raw output per run (timestamp, git SHA, config, environment) alongside the 
 - Budget: **limiter overhead < 10 ms p95 at 200 rps** (`PRD.md` NFR-04, `DESIGN.md` §13).
 - Baseline failed the budget in this Windows/Docker Desktop environment: limiter p95 was 2889.072 ms and achieved throughput was 61.4 rps.
 - Implemented a Redis key-metadata cache with explicit invalidation and collapsed the durable monthly reservation to one conditional DML statement.
-- Re-measured with the same harness: p95 remained above budget and throughput did not reach 200 rps. Honest status is **NOT MET — evidence recorded; further profiling on production-like hardware required**.
+- Re-measured with the same harness: the final fixed run improved to 100.7 rps and limiter p95 1326.918 ms (from 61.4 rps / 2889.072 ms baseline), but p95 stayed above the < 10 ms budget and throughput stayed below 200 rps. Honest status is **NOT MET — evidence recorded; further profiling on production-like hardware required**.
 - All correctness tests pass after the optimization (`34 passed`), including dedicated cache-hit secret verification and shared-cache invalidation coverage for revoke, rotate, organization disable, and plan-limit changes.
 - Raw artifacts retained: `loadtest-baseline.txt`, `loadtest-fixed-pass1.txt`, `loadtest-fixed-final.txt`, `loadtest-fixed-final-internal.txt`.
